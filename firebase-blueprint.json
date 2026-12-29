@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Amazon deal or offer displayed in the public catalogue.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 64 },
+        "price": { "type": "number" },
+        "oldPrice": { "type": ["number", "null"] },
+        "img": { "type": "string", "maxLength": 500 },
+        "link": { "type": "string", "maxLength": 500 },
+        "isPopular": { "type": "boolean" },
+        "exclusive": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "clicks": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["title", "description", "category", "price", "img", "link", "isPopular", "exclusive", "active", "clicks"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Member-only promo code linked to a product.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "code": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["productId", "code"]
+    },
+    "PartnerLink": {
+      "title": "PartnerLink",
+      "description": "Recommended affiliate/partner service card.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "badge": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 300 },
+        "features": { "type": "array", "maxItems": 6 },
+        "url": { "type": "string", "maxLength": 500 },
+        "cta": { "type": "string", "maxLength": 40 },
+        "img": { "type": "string", "maxLength": 500 },
+        "note": { "type": "string", "maxLength": 200 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["name", "badge", "category", "description", "features", "url", "cta", "img", "order", "active"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in user profile and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["active", "blocked"] },
+        "prefs": { "type": "object" },
+        "createdAt": { "type": "timestamp" },
+        "lastLoginAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["uid", "status"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit administrator membership record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["uid", "email", "grantedBy"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "User's saved product bookmark.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["ownerId", "productId"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Contact form submission sent by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "read"] },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["ownerId", "name", "email", "subject", "body", "status"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": { "schema": "Product", "description": "Public catalogue of Amazon offers; managed by admins, click counter owned by server." },
+    "/coupons/{productId}": { "schema": "Coupon", "description": "Exclusive coupon codes visible only to active signed-in users." },
+    "/partnerLinks/{partnerId}": { "schema": "PartnerLink", "description": "Public partner/affiliate links managed by admins." },
+    "/users/{userId}": { "schema": "UserProfile", "description": "User profile created by /api/session; owner updates prefs, admin updates status." },
+    "/admins/{userId}": { "schema": "AdminRecord", "description": "Admin role grants managed by admins and server bootstrap." },
+    "/favorites/{favoriteId}": { "schema": "Favorite", "description": "Per-user saved products keyed by {uid}_{productId}." },
+    "/messages/{messageId}": { "schema": "Message", "description": "Contact messages submitted by signed-in users." }
+  }
+}

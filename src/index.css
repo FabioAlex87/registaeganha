@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-ink-950: #070a12;
+  --color-ink-900: #0b0f1a;
+  --color-ink-800: #121827;
+  --color-ink-700: #1b2336;
+  --color-ink-600: #273049;
+  --color-brand-300: #fdba74;
+  --color-brand-400: #fb923c;
+  --color-brand-500: #f97316;
+  --color-brand-600: #ea580c;
+  --color-accent-400: #a78bfa;
+  --color-accent-500: #8b5cf6;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ink-950 text-slate-200 antialiased font-sans;
+    background-image:
+      radial-gradient(60rem 30rem at 10% -10%, rgb(249 115 22 / 0.12), transparent 60%),
+      radial-gradient(50rem 30rem at 100% 0%, rgb(139 92 246 / 0.12), transparent 60%);
+    background-attachment: fixed;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-400;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/5 bg-ink-800/70 backdrop-blur shadow-lg shadow-black/20;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
+  }
+  .btn-primary {
+    @apply bg-gradient-to-r from-brand-500 to-brand-600 text-white hover:brightness-110 shadow-md shadow-brand-600/20;
+  }
+  .btn-ghost {
+    @apply border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10;
+  }
+  .btn-danger {
+    @apply border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20;
+  }
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-ink-900 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-brand-400 focus:outline-none;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-sm text-slate-300 transition hover:bg-white/10 cursor-pointer;
+  }
+  .chip-active {
+    @apply border-brand-400/60 bg-brand-500/15 text-brand-300;
+  }
+  .prose-legal h2 {
+    @apply mt-8 mb-2 text-lg font-bold text-white;
+  }
+  .prose-legal p,
+  .prose-legal li {
+    @apply text-slate-300 leading-relaxed;
+  }
+  .prose-legal ul {
+    @apply list-disc pl-5 space-y-1;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
