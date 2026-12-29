@@ -45,7 +45,7 @@ export default function ProductDetail() {
 
       <div className="card grid gap-8 p-6 lg:grid-cols-2 lg:p-8">
         <div className="grid place-items-center rounded-xl border border-[#eaeded] bg-white p-6">
-          <img src={p.img || '/logo.png'} alt={p.title} className="max-h-[24rem] w-full object-contain" />
+          <img src={p.img || `${import.meta.env.BASE_URL}logo.png`} alt={p.title} className="max-h-[24rem] w-full object-contain" />
         </div>
         <div className="flex flex-col gap-4">
           <span className="text-xs font-bold uppercase tracking-wide text-[#007185]">{categoryName(p.category)}</span>

@@ -71,7 +71,7 @@ export default function ProductCard({ product: p, coupon, isFavorite, onToggleFa
 
       <Link to={`/oferta/${p.id}`} className="block bg-white px-4 pt-10 pb-3">
         <img
-          src={p.img || '/logo.png'}
+          src={p.img || `${import.meta.env.BASE_URL}logo.png`}
           alt={p.title}
           loading="lazy"
           className="mx-auto h-44 w-full object-contain transition duration-300 group-hover:scale-105"
