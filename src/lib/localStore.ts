@@ -1,8 +1,14 @@
 import productsSeed from '../../data/products.json';
 import partnersSeed from '../../data/partners.json';
-import type { Favorite, Message, PartnerLink, Product, UserProfile } from './types';
+import type { Favorite, Message, PartnerLink, Product, SiteSettings, UserProfile } from './types';
 
-const STORAGE_KEY = 'registaeganha_local_db_v1';
+const STORAGE_KEY = 'descontosprime_local_db_v1';
+
+export const DEFAULT_SETTINGS: SiteSettings = {
+  affiliateTag: 'registaeganha-21',
+  affiliateDomain: 'amazon.es',
+  autoApplyAffiliateTag: true,
+};
 
 export interface LocalDB {
   products: Product[];
@@ -11,6 +17,7 @@ export interface LocalDB {
   users: UserProfile[];
   favorites: Favorite[];
   messages: Message[];
+  settings: SiteSettings;
 }
 
 function parseEuro(text: unknown): number | null {
@@ -77,7 +84,7 @@ function createInitialDB(): LocalDB {
     },
   ];
 
-  return { products, coupons, partners, users, favorites: [], messages: [] };
+  return { products, coupons, partners, users, favorites: [], messages: [], settings: { ...DEFAULT_SETTINGS } };
 }
 
 let memoryDB: LocalDB | null = null;
@@ -86,9 +93,18 @@ const listeners = new Set<() => void>();
 export function getDB(): LocalDB {
   if (memoryDB) return memoryDB;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('registaeganha_local_db_v1');
     if (raw) {
-      memoryDB = JSON.parse(raw) as LocalDB;
+      const parsed = JSON.parse(raw) as Partial<LocalDB>;
+      memoryDB = {
+        products: parsed.products ?? [],
+        coupons: parsed.coupons ?? {},
+        partners: parsed.partners ?? [],
+        users: parsed.users ?? [],
+        favorites: parsed.favorites ?? [],
+        messages: parsed.messages ?? [],
+        settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      };
       return memoryDB;
     }
   } catch {

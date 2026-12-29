@@ -6,14 +6,14 @@ import { useCoupons, useFavorites } from '../hooks/useData';
 
 export function SkeletonGrid({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="card h-[26rem] animate-pulse">
-          <div className="h-52 rounded-t-2xl bg-white/5" />
+          <div className="h-52 rounded-t-xl bg-[#f0f2f2]" />
           <div className="space-y-3 p-4">
-            <div className="h-3 w-1/3 rounded bg-white/5" />
-            <div className="h-4 w-4/5 rounded bg-white/10" />
-            <div className="h-4 w-2/3 rounded bg-white/5" />
+            <div className="h-3 w-1/3 rounded bg-[#eaeded]" />
+            <div className="h-4 w-4/5 rounded bg-[#eaeded]" />
+            <div className="h-4 w-2/3 rounded bg-[#eaeded]" />
           </div>
         </div>
       ))}
@@ -24,14 +24,24 @@ export function SkeletonGrid({ count = 8 }: { count?: number }) {
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="card flex flex-col items-center gap-3 px-6 py-16 text-center">
-      <PackageSearch className="h-10 w-10 text-slate-500" />
-      <h3 className="text-lg font-semibold text-white">{title}</h3>
-      {children && <div className="max-w-md text-sm text-slate-400">{children}</div>}
+      <PackageSearch className="h-10 w-10 text-[#888c8c]" />
+      <h3 className="text-lg font-bold text-[#0f1111]">{title}</h3>
+      {children && <div className="max-w-md text-sm text-[#565959]">{children}</div>}
     </div>
   );
 }
 
-export default function ProductGrid({ products, loading, empty }: { products: Product[]; loading?: boolean; empty?: ReactNode }) {
+export default function ProductGrid({
+  products,
+  loading,
+  empty,
+  ranked = false,
+}: {
+  products: Product[];
+  loading?: boolean;
+  empty?: ReactNode;
+  ranked?: boolean;
+}) {
   const coupons = useCoupons();
   const { ids, toggle } = useFavorites();
 
@@ -39,9 +49,16 @@ export default function ProductGrid({ products, loading, empty }: { products: Pr
   if (!products.length) return <>{empty ?? <EmptyState title="Sem ofertas para mostrar" />}</>;
 
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {products.map((p) => (
-        <ProductCard key={p.id} product={p} coupon={coupons[p.id]} isFavorite={ids.has(p.id)} onToggleFavorite={toggle} />
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {products.map((p, i) => (
+        <ProductCard
+          key={p.id}
+          product={p}
+          coupon={coupons[p.id]}
+          isFavorite={ids.has(p.id)}
+          onToggleFavorite={toggle}
+          rank={ranked ? i + 1 : undefined}
+        />
       ))}
     </div>
   );

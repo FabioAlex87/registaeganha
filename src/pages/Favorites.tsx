@@ -23,12 +23,12 @@ export default function Favorites() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-3xl font-extrabold text-white">
-          <Heart className="h-7 w-7 text-rose-400" /> Os meus favoritos
+        <h1 className="flex items-center gap-2 text-3xl font-extrabold text-[#0f1111]">
+          <Heart className="h-7 w-7 text-[#cc0c39]" /> Os meus favoritos
         </h1>
-        <p className="mt-1 text-slate-400">
+        <p className="mt-1 text-sm text-[#565959]">
           {favProducts.length} oferta{favProducts.length === 1 ? '' : 's'} guardada{favProducts.length === 1 ? '' : 's'}
           {expired > 0 && ` · ${expired} já expirou`}
         </p>
@@ -38,7 +38,7 @@ export default function Favorites() {
         loading={loading || authLoading}
         empty={
           <EmptyState title="Ainda não tens favoritos">
-            Toca no coração de qualquer oferta para a guardares aqui. <Link to="/ofertas" className="text-brand-300 underline">Explorar ofertas</Link>
+            Toca no coração de qualquer oferta para a guardares aqui. <Link to="/ofertas" className="text-[#007185] underline">Explorar ofertas</Link>
           </EmptyState>
         }
       />

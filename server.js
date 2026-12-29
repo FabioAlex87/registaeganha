@@ -29,7 +29,7 @@ function listen(port, attemptsLeft = 10) {
     process.exit(1);
   });
   server.listen(port, '127.0.0.1', () => {
-    console.log(`Regista & Ganha (modo local educativo) em http://localhost:${port}`);
+    console.log(`Descontos Prime PT (modo local educativo) em http://localhost:${port}`);
     console.log('Pressiona Ctrl+C para parar.');
   });
 }

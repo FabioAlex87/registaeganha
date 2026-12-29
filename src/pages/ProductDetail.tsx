@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, Copy, ExternalLink, Heart, Lock } from 'lucide-react';
-import { trackClick, useCoupons, useFavorites, useProducts } from '../hooks/useData';
+import { trackClick, useCoupons, useFavorites, useProducts, useSettings } from '../hooks/useData';
 import { categoryName } from '../lib/categories';
 import { discountPercent, formatPrice } from '../lib/format';
+import { applyAffiliateTag } from '../lib/affiliate';
 import ProductGrid, { EmptyState, SkeletonGrid } from '../components/ProductGrid';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -12,6 +13,7 @@ export default function ProductDetail() {
   const { id } = useParams();
   const { products, loading } = useProducts();
   const coupons = useCoupons();
+  const settings = useSettings();
   const { ids, toggle } = useFavorites();
   const { user, signIn } = useAuth();
   const toast = useToast();
@@ -26,35 +28,36 @@ export default function ProductDetail() {
   if (!p)
     return (
       <EmptyState title="Oferta não encontrada">
-        Esta oferta pode ter expirado. <Link to="/ofertas" className="text-brand-300 underline">Ver ofertas ativas</Link>
+        Esta oferta pode ter expirado. <Link to="/ofertas" className="text-[#007185] underline">Ver ofertas ativas</Link>
       </EmptyState>
     );
 
   const pct = discountPercent(p);
   const coupon = coupons[p.id];
   const fav = ids.has(p.id);
+  const href = settings.autoApplyAffiliateTag ? applyAffiliateTag(p.link, settings) : p.link;
 
   return (
-    <div className="space-y-12">
-      <Link to={`/ofertas?cat=${p.category}`} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white">
+    <div className="space-y-10">
+      <Link to={`/ofertas?cat=${p.category}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#007185] hover:text-[#c45500] hover:underline">
         <ArrowLeft className="h-4 w-4" /> {categoryName(p.category)}
       </Link>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <div className="card grid place-items-center bg-white p-8">
-          <img src={p.img || '/logo.png'} alt={p.title} className="max-h-[26rem] w-full object-contain" />
+      <div className="card grid gap-8 p-6 lg:grid-cols-2 lg:p-8">
+        <div className="grid place-items-center rounded-xl border border-[#eaeded] bg-white p-6">
+          <img src={p.img || '/logo.png'} alt={p.title} className="max-h-[24rem] w-full object-contain" />
         </div>
-        <div className="flex flex-col gap-5">
-          <span className="text-sm font-medium uppercase tracking-wide text-slate-500">{categoryName(p.category)}</span>
-          <h1 className="text-3xl font-extrabold leading-tight text-white">{p.title}</h1>
-          <p className="text-slate-300">{p.description}</p>
+        <div className="flex flex-col gap-4">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#007185]">{categoryName(p.category)}</span>
+          <h1 className="text-2xl font-extrabold leading-tight text-[#0f1111] sm:text-3xl">{p.title}</h1>
+          <p className="text-sm leading-relaxed text-[#333333]">{p.description}</p>
 
-          <div className="flex items-end gap-3">
-            <span className="text-4xl font-extrabold text-white">{formatPrice(p.price)}</span>
-            {p.oldPrice && p.oldPrice > p.price && <span className="pb-1 text-lg text-slate-500 line-through">{formatPrice(p.oldPrice)}</span>}
-            {pct > 0 && <span className="mb-1 rounded-lg bg-brand-500 px-2 py-1 text-sm font-bold text-white">-{pct}%</span>}
+          <div className="flex items-baseline gap-3 border-y border-[#eaeded] py-4">
+            {pct > 0 && <span className="rounded bg-[#cc0c39] px-2 py-1 text-sm font-bold text-white">-{pct}%</span>}
+            <span className="text-4xl font-extrabold text-[#0f1111]">{formatPrice(p.price)}</span>
+            {p.oldPrice && p.oldPrice > p.price && <span className="text-base text-[#565959] line-through">{formatPrice(p.oldPrice)}</span>}
           </div>
-          <p className="text-xs text-slate-500">Preço no momento da publicação. Confirma o valor final na Amazon.</p>
+          <p className="text-xs text-[#565959]">Preço indicativo. Confirma o valor final na Amazon.</p>
 
           {coupon ? (
             <button
@@ -62,7 +65,7 @@ export default function ProductDetail() {
                 await navigator.clipboard.writeText(coupon);
                 toast(`Cupão ${coupon} copiado!`);
               }}
-              className="flex items-center justify-between rounded-xl border border-dashed border-brand-400/50 bg-brand-500/10 px-4 py-3 text-brand-200 hover:bg-brand-500/20 cursor-pointer"
+              className="flex items-center justify-between rounded-lg border border-dashed border-[#007600]/60 bg-[#e6f4ea] px-4 py-3 text-[#007600] hover:bg-[#d5ebd9] cursor-pointer"
             >
               <span>
                 Cupão: <span className="font-mono font-bold tracking-wider">{coupon}</span>
@@ -71,14 +74,14 @@ export default function ProductDetail() {
             </button>
           ) : (
             !user && (
-              <button onClick={() => signIn()} className="flex items-center gap-2 rounded-xl border border-dashed border-white/10 px-4 py-3 text-sm text-slate-400 hover:text-brand-200 cursor-pointer">
+              <button onClick={() => signIn()} className="flex items-center gap-2 rounded-lg border border-dashed border-[#d5d9d9] bg-[#f7fafa] px-4 py-3 text-sm text-[#565959] hover:border-[#007185] hover:text-[#007185] cursor-pointer">
                 <Lock className="h-4 w-4" /> Entra em modo Demo para veres cupões exclusivos
               </button>
             )
           )}
 
-          <div className="flex flex-wrap gap-3">
-            <a href={p.link} target="_blank" rel="nofollow sponsored noopener" onClick={() => trackClick(p.id)} className="btn btn-primary flex-1 px-6 py-3 text-base">
+          <div className="mt-2 flex flex-wrap gap-3">
+            <a href={href} target="_blank" rel="nofollow sponsored noopener" onClick={() => trackClick(p.id)} className="btn btn-primary flex-1 px-6 py-3 text-base">
               Ver oferta na Amazon <ExternalLink className="h-4 w-4" />
             </a>
             <button
@@ -86,7 +89,7 @@ export default function ProductDetail() {
                 const r = await toggle(p.id);
                 if (r !== null) toast(r ? 'Adicionado aos favoritos' : 'Removido dos favoritos', r ? 'success' : 'info');
               }}
-              className={`btn px-5 py-3 ${fav ? 'bg-rose-500 text-white' : 'btn-ghost'}`}
+              className={`btn px-5 py-3 ${fav ? 'border border-[#cc0c39] bg-[#cc0c39] text-white' : 'btn-ghost'}`}
               aria-pressed={fav}
             >
               <Heart className={`h-4 w-4 ${fav ? 'fill-current' : ''}`} /> {fav ? 'Guardado' : 'Guardar'}
@@ -96,8 +99,8 @@ export default function ProductDetail() {
       </div>
 
       {related.length > 0 && (
-        <section>
-          <h2 className="mb-5 text-2xl font-bold text-white">Ofertas relacionadas</h2>
+        <section className="space-y-4">
+          <h2 className="text-xl font-extrabold text-[#0f1111]">Ofertas relacionadas</h2>
           <ProductGrid products={related} />
         </section>
       )}

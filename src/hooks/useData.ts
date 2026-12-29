@@ -75,6 +75,10 @@ export function useMessages(): Message[] {
   return useDBSnapshot(() => [...getDB().messages].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)));
 }
 
+export function useSettings() {
+  return useDBSnapshot(() => ({ ...getDB().settings }));
+}
+
 export function trackClick(productId: string) {
   updateDB((db) => {
     const p = db.products.find((x) => x.id === productId);

@@ -83,15 +83,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setModalOpen(false)}
         >
-          <div className="card w-full max-w-md space-y-4 p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="card w-full max-w-md space-y-4 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-xl font-extrabold text-white">Sessão Local (Demo)</h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Apenas para fins educativos. Os dados ficam guardados no teu navegador (`localStorage`), sem servidor externo nem contas reais.
+                <h2 className="text-xl font-extrabold text-[#0f1111]">Sessão Local (Demo)</h2>
+                <p className="mt-1 text-xs text-[#565959]">
+                  Apenas para fins educativos. Os dados ficam guardados no navegador (<code>localStorage</code>), sem servidor externo nem contas reais.
                 </p>
               </div>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-white cursor-pointer" aria-label="Fechar">
+              <button onClick={() => setModalOpen(false)} className="text-[#565959] hover:text-[#0f1111] cursor-pointer" aria-label="Fechar">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -100,14 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 <button
                   key={u.uid}
                   onClick={() => signInAs(u.uid)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-left transition hover:border-brand-400/50 hover:bg-white/10 cursor-pointer"
+                  className="flex w-full items-center gap-3 rounded-xl border border-[#d5d9d9] bg-[#f7fafa] p-3 text-left transition hover:border-[#e77600] hover:bg-[#fffaf0] cursor-pointer"
                 >
-                  <div className={`grid h-10 w-10 place-items-center rounded-xl ${u.isAdmin ? 'bg-brand-500/20 text-brand-300' : 'bg-white/10 text-slate-300'}`}>
+                  <div className={`grid h-10 w-10 place-items-center rounded-lg ${u.isAdmin ? 'bg-[#ff9900] text-[#131921]' : 'bg-[#232f3e] text-white'}`}>
                     {u.isAdmin ? <Shield className="h-5 w-5" /> : <UserIcon className="h-5 w-5" />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-white">{u.displayName}</p>
-                    <p className="truncate text-xs text-slate-400">
+                    <p className="font-bold text-[#0f1111]">{u.displayName}</p>
+                    <p className="truncate text-xs text-[#565959]">
                       {u.email} · {u.isAdmin ? 'Administrador' : 'Membro'}
                       {u.status === 'blocked' ? ' (Suspenso)' : ''}
                     </p>

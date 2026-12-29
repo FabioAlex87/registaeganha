@@ -35,15 +35,15 @@ export default function Contact() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-5">
       <div>
-        <h1 className="text-3xl font-extrabold text-white">Contacto</h1>
-        <p className="mt-1 text-slate-400">Em modo local, as mensagens ficam guardadas na caixa de entrada do painel de administração.</p>
+        <h1 className="text-3xl font-extrabold text-[#0f1111]">Contacto</h1>
+        <p className="mt-1 text-sm text-[#565959]">Em modo local, as mensagens ficam guardadas na caixa de entrada do painel de administração.</p>
       </div>
 
       <form onSubmit={submit} className="card space-y-4 p-6">
         {sent && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
             Obrigado! A mensagem foi guardada localmente para fins educativos.
           </div>
         )}
@@ -60,7 +60,7 @@ export default function Contact() {
           <textarea id="c-body" className="input min-h-36" required minLength={10} maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Escreve aqui a tua mensagem…" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-[#565959]">
             {user ? `A enviar como ${user.email}` : 'Entra com um perfil Demo ao enviar.'}
           </span>
           <button type="submit" className="btn btn-primary">
@@ -69,10 +69,10 @@ export default function Contact() {
         </div>
       </form>
 
-      <div className="card flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
+      <div className="card flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
         <div>
-          <h2 className="font-bold text-white">Email</h2>
-          <p className="text-sm text-slate-400">Exemplo estático de contacto direto.</p>
+          <h2 className="font-bold text-[#0f1111]">Email</h2>
+          <p className="text-sm text-[#565959]">Contacto direto de exemplo.</p>
         </div>
         <a href="mailto:registaeganha@proton.me" className="btn btn-ghost">
           <Mail className="h-4 w-4" /> registaeganha@proton.me

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { Heart, LogIn, LogOut, Menu, Search, Shield, User as UserIcon, X, Send } from 'lucide-react';
+import { Heart, LogIn, LogOut, Menu, Search, Shield, User as UserIcon, X, Send, Tag } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { CATEGORIES } from '../lib/categories';
 import CookieBanner from './CookieBanner';
 
 const NAV = [
   { to: '/', label: 'Início', end: true },
-  { to: '/ofertas', label: 'Ofertas' },
+  { to: '/ofertas', label: 'Todas as ofertas' },
+  { to: '/ofertas?sort=clicks', label: 'Mais vendidos' },
+  { to: '/ofertas?sort=discount', label: 'Maiores descontos' },
   { to: '/parceiros', label: 'Parceiros' },
   { to: '/sobre', label: 'Sobre' },
   { to: '/contacto', label: 'Contacto' },
@@ -27,10 +30,16 @@ function UserMenu() {
 
   if (!user) {
     return (
-      <button className="btn btn-primary" onClick={() => signIn()}>
-        <LogIn className="h-4 w-4" />
-        <span className="hidden sm:inline">Entrar (Demo)</span>
-        <span className="sm:hidden">Entrar</span>
+      <button
+        onClick={() => signIn()}
+        className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-3 py-1.5 text-left text-xs text-white transition hover:border-white cursor-pointer"
+      >
+        <LogIn className="h-4 w-4 text-[#febd69]" />
+        <span className="hidden sm:flex sm:flex-col sm:leading-tight">
+          <span className="text-[11px] text-slate-300">Olá, visitante</span>
+          <span className="font-bold">Entrar (Demo)</span>
+        </span>
+        <span className="font-semibold sm:hidden">Entrar</span>
       </button>
     );
   }
@@ -38,33 +47,36 @@ function UserMenu() {
   return (
     <div className="relative" ref={ref}>
       <button
-        className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 p-1 pr-3 hover:bg-white/10 cursor-pointer"
+        className="flex items-center gap-2 rounded-lg border border-white/20 px-2.5 py-1.5 text-left text-xs text-white hover:border-white cursor-pointer"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-500 text-xs font-bold text-white">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#ff9900] text-xs font-extrabold text-[#131921]">
           {(user.displayName || user.email || '?')[0]?.toUpperCase()}
         </span>
-        <span className="hidden max-w-28 truncate text-sm md:inline">{user.displayName?.split(' ')[0] || 'Conta'}</span>
+        <span className="hidden max-w-28 flex-col leading-tight md:flex">
+          <span className="truncate text-[11px] text-slate-300">Olá, {user.displayName?.split(' ')[0] || 'Conta'}</span>
+          <span className="font-bold">{isAdmin ? 'Admin' : 'Membro'}</span>
+        </span>
       </button>
       {open && (
-        <div role="menu" className="card absolute right-0 mt-2 w-56 overflow-hidden p-1.5 text-sm" onClick={() => setOpen(false)}>
-          <div className="px-3 py-2 text-xs text-slate-400 truncate">{user.email}</div>
-          <Link to="/conta" className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-white/5" role="menuitem">
-            <UserIcon className="h-4 w-4" /> A minha conta
+        <div role="menu" className="card absolute right-0 mt-2 w-56 overflow-hidden p-1.5 text-sm text-[#0f1111] shadow-lg" onClick={() => setOpen(false)}>
+          <div className="border-b border-[#eaeded] px-3 py-2 text-xs text-[#565959] truncate">{user.email}</div>
+          <Link to="/conta" className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-[#f0f2f2]" role="menuitem">
+            <UserIcon className="h-4 w-4 text-[#565959]" /> A minha conta
           </Link>
-          <Link to="/favoritos" className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-white/5" role="menuitem">
-            <Heart className="h-4 w-4" /> Favoritos
+          <Link to="/favoritos" className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-[#f0f2f2]" role="menuitem">
+            <Heart className="h-4 w-4 text-[#cc0c39]" /> Favoritos
           </Link>
           {isAdmin && (
-            <Link to="/admin" className="flex items-center gap-2 rounded-lg px-3 py-2 text-brand-300 hover:bg-white/5" role="menuitem">
+            <Link to="/admin" className="flex items-center gap-2 rounded-lg px-3 py-2 font-semibold text-[#c45500] hover:bg-[#fff6e5]" role="menuitem">
               <Shield className="h-4 w-4" /> Administração
             </Link>
           )}
           <button
             onClick={() => signOut()}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-slate-300 hover:bg-white/5 cursor-pointer"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[#565959] hover:bg-[#f0f2f2] cursor-pointer"
             role="menuitem"
           >
             <LogOut className="h-4 w-4" /> Terminar sessão
@@ -77,7 +89,7 @@ function UserMenu() {
 
 function LocalModeBanner() {
   return (
-    <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-center text-xs text-amber-200">
+    <div className="bg-[#fff4e5] px-4 py-1 text-center text-xs text-[#663c00] border-b border-[#ffd699]">
       Modo local educativo — dados guardados apenas no navegador (sem cloud, sem contas reais, sem chaves API).
     </div>
   );
@@ -92,7 +104,7 @@ export default function Layout() {
   useEffect(() => {
     setMobileOpen(false);
     window.scrollTo({ top: 0 });
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,104 +114,170 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <LocalModeBanner />
-      <header className="sticky top-0 z-40 border-b border-white/5 bg-ink-950/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5">
-            <img src="/logo.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
-            <span className="hidden text-lg font-extrabold tracking-tight text-white sm:block">
-              Regista <span className="text-brand-400">&amp;</span> Ganha
-            </span>
-          </Link>
 
-          <nav className="hidden items-center gap-1 lg:flex">
+      <header className="sticky top-0 z-40 shadow-md">
+        {/* Top bar — Amazon squid ink */}
+        <div className="bg-[#131921] text-white">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
+            <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md border border-transparent px-1 py-0.5 hover:border-white/40">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#ff9900] text-[#131921] shadow">
+                <Tag className="h-5 w-5" />
+              </span>
+              <span className="hidden leading-none sm:flex sm:flex-col">
+                <span className="text-base font-extrabold tracking-tight text-white">
+                  Descontos <span className="text-[#ff9900]">Prime</span>
+                </span>
+                <span className="text-[10px] font-semibold tracking-widest text-slate-300">PORTUGAL</span>
+              </span>
+            </Link>
+
+            <form onSubmit={submitSearch} className="hidden flex-1 md:flex md:max-w-2xl md:mx-auto">
+              <label className="sr-only" htmlFor="header-search">Pesquisar ofertas</label>
+              <input
+                id="header-search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Pesquisar ofertas, marcas ou categorias na Amazon…"
+                className="w-full rounded-l-lg bg-white px-4 py-2 text-sm text-[#0f1111] placeholder:text-[#565959] focus:outline-none focus:ring-2 focus:ring-[#ff9900]"
+              />
+              <button
+                type="submit"
+                aria-label="Pesquisar"
+                className="rounded-r-lg bg-[#febd69] px-4 text-[#131921] transition hover:bg-[#f3a847] cursor-pointer"
+              >
+                <Search className="h-5 w-5" />
+              </button>
+            </form>
+
+            <div className="ml-auto flex items-center gap-2 md:ml-0">
+              <Link
+                to="/favoritos"
+                className="hidden items-center gap-1 rounded-lg border border-transparent px-2.5 py-2 text-xs font-bold text-white hover:border-white/40 lg:inline-flex"
+              >
+                <Heart className="h-4 w-4 text-[#febd69]" /> Favoritos
+              </Link>
+              <UserMenu />
+              <button
+                className="rounded-lg border border-white/20 p-2 text-white lg:hidden cursor-pointer"
+                onClick={() => setMobileOpen((o) => !o)}
+                aria-label="Abrir menu"
+                aria-expanded={mobileOpen}
+              >
+                {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Secondary nav — Amazon slate navy */}
+        <div className="hidden bg-[#232f3e] text-white lg:block">
+          <nav className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-1 text-sm">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'}`
+                  `rounded-sm border border-transparent px-2.5 py-1 font-medium whitespace-nowrap transition hover:border-white ${
+                    isActive && !n.to.includes('?') ? 'border-white/60 text-[#febd69]' : 'text-slate-100'
+                  }`
                 }
               >
                 {n.label}
               </NavLink>
             ))}
+            <span className="ml-auto flex items-center gap-2 text-xs text-slate-300">
+              {CATEGORIES.slice(9, 13).map((c) => (
+                <Link key={c.id} to={`/ofertas?cat=${c.id}`} className="rounded px-2 py-1 hover:bg-white/10 hover:text-white">
+                  {c.name}
+                </Link>
+              ))}
+            </span>
           </nav>
-
-          <form onSubmit={submitSearch} className="ml-auto hidden max-w-xs flex-1 md:block">
-            <label className="relative block">
-              <span className="sr-only">Pesquisar ofertas</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquisar ofertas…" className="input pl-9" />
-            </label>
-          </form>
-
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <UserMenu />
-            <button
-              className="btn btn-ghost px-2.5 lg:hidden"
-              onClick={() => setMobileOpen((o) => !o)}
-              aria-label="Abrir menu"
-              aria-expanded={mobileOpen}
-            >
-              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
         </div>
 
+        {/* Mobile menu */}
         {mobileOpen && (
-          <div className="border-t border-white/5 px-4 pb-4 lg:hidden">
-            <form onSubmit={submitSearch} className="mt-3 md:hidden">
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquisar ofertas…" className="input" />
+          <div className="bg-[#232f3e] px-4 pb-4 text-white lg:hidden">
+            <form onSubmit={submitSearch} className="mt-2 flex md:hidden">
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Pesquisar ofertas…"
+                className="w-full rounded-l-lg bg-white px-3 py-2 text-sm text-[#0f1111]"
+              />
+              <button type="submit" className="rounded-r-lg bg-[#febd69] px-3 text-[#131921]">
+                <Search className="h-4 w-4" />
+              </button>
             </form>
-            <nav className="mt-2 grid gap-1">
+            <nav className="mt-2 grid gap-1 text-sm">
               {NAV.map((n) => (
                 <NavLink
                   key={n.to}
                   to={n.to}
                   end={n.end}
-                  className={({ isActive }) => `rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-white/10 text-white' : 'text-slate-300'}`}
+                  className="rounded-lg px-3 py-2 text-slate-100 hover:bg-white/10"
                 >
                   {n.label}
                 </NavLink>
               ))}
+              <Link to="/favoritos" className="rounded-lg px-3 py-2 text-slate-100 hover:bg-white/10">
+                Favoritos
+              </Link>
             </nav>
           </div>
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
         <Outlet />
       </main>
 
-      <footer className="border-t border-white/5 bg-ink-950/60">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm text-slate-400 md:grid-cols-3">
-          <div>
-            <div className="flex items-center gap-2 text-white">
-              <img src="/logo.png" alt="" className="h-8 w-8 rounded-lg" />
-              <span className="font-bold">Regista &amp; Ganha</span>
+      <footer className="mt-8 text-white">
+        <button
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="w-full bg-[#37475a] py-3 text-center text-xs font-semibold hover:bg-[#485769] cursor-pointer"
+        >
+          Voltar ao topo
+        </button>
+        <div className="bg-[#232f3e]">
+          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm text-slate-300 md:grid-cols-3">
+            <div>
+              <div className="flex items-center gap-2 text-white">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#ff9900] text-[#131921]">
+                  <Tag className="h-4 w-4" />
+                </span>
+                <span className="font-extrabold">Descontos Prime PT</span>
+              </div>
+              <p className="mt-3 max-w-xs text-slate-400">
+                Mais vendidos por categoria, ofertas verificadas e cupões Amazon para Portugal.
+              </p>
             </div>
-            <p className="mt-3 max-w-xs">As melhores oportunidades da Amazon, verificadas todos os dias.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Link to="/ofertas" className="hover:text-white">Ofertas</Link>
-            <Link to="/parceiros" className="hover:text-white">Parceiros</Link>
-            <Link to="/sobre" className="hover:text-white">Sobre nós</Link>
-            <Link to="/contacto" className="hover:text-white">Contacto</Link>
-            <Link to="/privacidade" className="hover:text-white">Privacidade</Link>
-            <Link to="/cookies" className="hover:text-white">Cookies</Link>
-          </div>
-          <div>
-            <a href="https://t.me/registaganha" target="_blank" rel="noopener noreferrer" className="btn btn-ghost text-[#3aa8e0]">
-              <Send className="h-4 w-4" /> Canal Telegram
-            </a>
-            <p className="mt-4 text-xs leading-relaxed text-slate-500">
-              Enquanto Associado da Amazon, recebemos comissões por compras qualificadas. Os preços podem variar.
-            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Link to="/ofertas" className="hover:text-white hover:underline">Ofertas</Link>
+              <Link to="/parceiros" className="hover:text-white hover:underline">Parceiros</Link>
+              <Link to="/sobre" className="hover:text-white hover:underline">Sobre nós</Link>
+              <Link to="/contacto" className="hover:text-white hover:underline">Contacto</Link>
+              <Link to="/privacidade" className="hover:text-white hover:underline">Privacidade</Link>
+              <Link to="/cookies" className="hover:text-white hover:underline">Cookies</Link>
+            </div>
+            <div>
+              <a
+                href="https://t.me/registaganha"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-semibold text-[#febd69] hover:bg-white/10"
+              >
+                <Send className="h-4 w-4" /> Canal Telegram
+              </a>
+              <p className="mt-4 text-xs leading-relaxed text-slate-400">
+                Enquanto Associado da Amazon, recebemos comissões por compras qualificadas. Os preços podem variar.
+              </p>
+            </div>
           </div>
         </div>
-        <div className="border-t border-white/5 py-4 text-center text-xs text-slate-500">
-          © {new Date().getFullYear()} Regista &amp; Ganha. Todos os direitos reservados.
+        <div className="bg-[#131921] py-4 text-center text-xs text-slate-400">
+          © {new Date().getFullYear()} Descontos Prime PT. Projeto em modo local educativo.
         </div>
       </footer>
 

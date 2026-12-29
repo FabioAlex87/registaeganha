@@ -64,3 +64,9 @@ export interface Message {
 }
 
 export type SortKey = 'featured' | 'clicks' | 'discount' | 'price-asc' | 'price-desc' | 'recent' | 'alpha';
+
+export interface SiteSettings {
+  affiliateTag: string;
+  affiliateDomain: string;
+  autoApplyAffiliateTag: boolean;
+}
