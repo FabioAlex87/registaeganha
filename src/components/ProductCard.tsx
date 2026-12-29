@@ -6,7 +6,6 @@ import { discountPercent, formatPrice } from '../lib/format';
 import { trackClick } from '../hooks/useData';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { friendlyError } from '../lib/firestoreErrors';
 
 interface Props {
   product: Product;
@@ -21,13 +20,9 @@ export default function ProductCard({ product: p, coupon, isFavorite, onToggleFa
   const pct = discountPercent(p);
 
   const fav = async () => {
-    try {
-      const r = await onToggleFavorite(p.id);
-      if (r === true) toast('Adicionado aos favoritos');
-      if (r === false) toast('Removido dos favoritos', 'info');
-    } catch (e) {
-      toast(friendlyError(e), 'error');
-    }
+    const r = await onToggleFavorite(p.id);
+    if (r === true) toast('Adicionado aos favoritos');
+    if (r === false) toast('Removido dos favoritos', 'info');
   };
 
   const copy = async () => {

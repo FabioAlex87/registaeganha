@@ -1,152 +1,125 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut, type User } from 'firebase/auth';
-import { doc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
-import { OperationType, reportFirestoreError } from '../lib/firestoreErrors';
+import { Shield, User as UserIcon, X } from 'lucide-react';
+import { getDB, subscribeDB, updateDB } from '../lib/localStore';
 import type { UserProfile } from '../lib/types';
 
+const SESSION_KEY = 'registaeganha_local_uid';
+
 interface AuthContextValue {
-  user: User | null;
+  user: UserProfile | null;
   profile: UserProfile | null;
   isAdmin: boolean;
   isBlocked: boolean;
   loading: boolean;
-  /** Set when the popup cannot open (embedded preview, blocked popup, unauthorized domain). */
-  signInFallbackUrl: string | null;
-  signIn: () => Promise<User | null>;
-  /** Returns the current user, prompting Google sign-in first when needed. */
-  ensureSignedIn: () => Promise<User | null>;
+  signIn: () => Promise<UserProfile | null>;
+  signInAs: (uid: string) => UserProfile | null;
+  ensureSignedIn: () => Promise<UserProfile | null>;
   signOut: () => Promise<void>;
-  dismissFallback: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const FALLBACK_CODES = [
-  'auth/popup-blocked',
-  'auth/popup-closed-by-user',
-  'auth/cancelled-popup-request',
-  'auth/unauthorized-domain',
-];
-
-function standaloneUrl(): string {
-  const url = new URL(window.location.href);
-  if (url.hostname === '127.0.0.1') url.hostname = 'localhost';
-  return url.toString();
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [signInFallbackUrl, setFallback] = useState<string | null>(null);
+  const [uid, setUid] = useState<string | null>(() => localStorage.getItem(SESSION_KEY));
+  const [users, setUsers] = useState<UserProfile[]>(() => [...getDB().users]);
+  const [modalOpen, setModalOpen] = useState(false);
 
-  // Firebase Auth pre-authorizes `localhost`, not `127.0.0.1`.
-  useEffect(() => {
-    if (window.location.hostname === '127.0.0.1') {
-      window.location.replace(standaloneUrl());
-    }
-  }, []);
+  useEffect(() => subscribeDB(() => setUsers([...getDB().users])), []);
 
-  useEffect(() => {
-    let unsubProfile: Unsubscribe | null = null;
-    let unsubAdmin: Unsubscribe | null = null;
+  const profile = useMemo(() => (uid ? users.find((u) => u.uid === uid) ?? null : null), [uid, users]);
 
-    const cleanup = () => {
-      unsubProfile?.();
-      unsubAdmin?.();
-      unsubProfile = null;
-      unsubAdmin = null;
-    };
-
-    const unsubAuth = onAuthStateChanged(auth, async (u) => {
-      cleanup();
-      setUser(u);
-      if (!u) {
-        setProfile(null);
-        setIsAdmin(false);
-        setLoading(false);
-        return;
-      }
-      try {
-        // Server upserts the profile document and applies admin bootstrap.
-        const token = await u.getIdToken();
-        const res = await fetch('/api/session', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-        if (res.ok) {
-          const data = (await res.json()) as { isAdmin: boolean };
-          setIsAdmin(Boolean(data.isAdmin));
-        }
-      } catch (err) {
-        console.error('Session sync failed', err);
-      }
-      if (auth.currentUser?.uid !== u.uid) return;
-
-      const profilePath = `users/${u.uid}`;
-      unsubProfile = onSnapshot(
-        doc(db, 'users', u.uid),
-        (snap) => {
-          setProfile(snap.exists() ? ({ uid: snap.id, ...snap.data() } as UserProfile) : null);
-          setLoading(false);
-        },
-        (err) => {
-          reportFirestoreError(err, OperationType.GET, profilePath);
-          setLoading(false);
-        },
-      );
-      const adminPath = `admins/${u.uid}`;
-      unsubAdmin = onSnapshot(
-        doc(db, 'admins', u.uid),
-        (snap) => setIsAdmin(snap.exists()),
-        (err) => reportFirestoreError(err, OperationType.GET, adminPath),
-      );
+  const signInAs = useCallback((targetUid: string) => {
+    const found = getDB().users.find((u) => u.uid === targetUid) ?? null;
+    if (!found) return null;
+    localStorage.setItem(SESSION_KEY, found.uid);
+    updateDB((db) => {
+      const u = db.users.find((x) => x.uid === found.uid);
+      if (u) u.lastLoginAt = Date.now();
     });
-
-    return () => {
-      cleanup();
-      unsubAuth();
-    };
+    setUid(found.uid);
+    setModalOpen(false);
+    return found;
   }, []);
 
   const signIn = useCallback(async () => {
-    if (window.self !== window.top) {
-      setFallback(standaloneUrl());
-    }
-    try {
-      const cred = await signInWithPopup(auth, new GoogleAuthProvider());
-      setFallback(null);
-      return cred.user;
-    } catch (err) {
-      const code = (err as { code?: string }).code ?? '';
-      if (FALLBACK_CODES.includes(code)) setFallback(standaloneUrl());
-      else console.error('Sign-in failed', err);
-      return null;
-    }
+    setModalOpen(true);
+    return null;
   }, []);
 
-  const ensureSignedIn = useCallback(async () => auth.currentUser ?? (await signIn()), [signIn]);
+  const ensureSignedIn = useCallback(async () => {
+    if (profile) return profile;
+    setModalOpen(true);
+    return null;
+  }, [profile]);
 
   const signOut = useCallback(async () => {
-    await fbSignOut(auth);
+    localStorage.removeItem(SESSION_KEY);
+    setUid(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      user,
+      user: profile,
       profile,
-      isAdmin,
+      isAdmin: Boolean(profile?.isAdmin && profile.status !== 'blocked'),
       isBlocked: profile?.status === 'blocked',
-      loading,
-      signInFallbackUrl,
+      loading: false,
       signIn,
+      signInAs,
       ensureSignedIn,
       signOut,
-      dismissFallback: () => setFallback(null),
     }),
-    [user, profile, isAdmin, loading, signInFallbackUrl, signIn, ensureSignedIn, signOut],
+    [profile, signIn, signInAs, ensureSignedIn, signOut],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {modalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Entrar em modo local de demonstração"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setModalOpen(false)}
+        >
+          <div className="card w-full max-w-md space-y-4 p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-extrabold text-white">Sessão Local (Demo)</h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Apenas para fins educativos. Os dados ficam guardados no teu navegador (`localStorage`), sem servidor externo nem contas reais.
+                </p>
+              </div>
+              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-white cursor-pointer" aria-label="Fechar">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {users.map((u) => (
+                <button
+                  key={u.uid}
+                  onClick={() => signInAs(u.uid)}
+                  className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-left transition hover:border-brand-400/50 hover:bg-white/10 cursor-pointer"
+                >
+                  <div className={`grid h-10 w-10 place-items-center rounded-xl ${u.isAdmin ? 'bg-brand-500/20 text-brand-300' : 'bg-white/10 text-slate-300'}`}>
+                    {u.isAdmin ? <Shield className="h-5 w-5" /> : <UserIcon className="h-5 w-5" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-white">{u.displayName}</p>
+                    <p className="truncate text-xs text-slate-400">
+                      {u.email} · {u.isAdmin ? 'Administrador' : 'Membro'}
+                      {u.status === 'blocked' ? ' (Suspenso)' : ''}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

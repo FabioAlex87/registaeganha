@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export interface Product {
   id: string;
   title: string;
@@ -13,14 +11,9 @@ export interface Product {
   exclusive: boolean;
   active: boolean;
   clicks: number;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: number;
+  updatedAt?: number;
   createdBy?: string;
-}
-
-export interface Coupon {
-  productId: string;
-  code: string;
 }
 
 export interface PartnerLink {
@@ -46,16 +39,17 @@ export interface UserProfile {
   email: string;
   photoURL: string;
   status: UserStatus;
+  isAdmin: boolean;
   prefs?: { categories?: string[] };
-  createdAt?: Timestamp;
-  lastLoginAt?: Timestamp;
+  createdAt?: number;
+  lastLoginAt?: number;
 }
 
 export interface Favorite {
   id: string;
   ownerId: string;
   productId: string;
-  createdAt?: Timestamp;
+  createdAt?: number;
 }
 
 export interface Message {
@@ -66,7 +60,7 @@ export interface Message {
   subject: string;
   body: string;
   status: 'new' | 'read';
-  createdAt?: Timestamp;
+  createdAt?: number;
 }
 
 export type SortKey = 'featured' | 'clicks' | 'discount' | 'price-asc' | 'price-desc' | 'recent' | 'alpha';

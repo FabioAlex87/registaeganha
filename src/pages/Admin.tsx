@@ -1,13 +1,4 @@
-import { useEffect, useState } from 'react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
+import { useState } from 'react';
 import {
   Ban,
   Check,
@@ -25,9 +16,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { useCoupons, usePartners, useProducts } from '../hooks/useData';
-import { db } from '../lib/firebase';
-import { friendlyError, handleFirestoreError, OperationType, reportFirestoreError } from '../lib/firestoreErrors';
+import { useAllUsers, useCoupons, useMessages, usePartners, useProducts } from '../hooks/useData';
+import { makeId, updateDB } from '../lib/localStore';
 import { CATEGORIES, PARTNER_CATEGORIES, categoryName } from '../lib/categories';
 import { formatDate, formatPrice } from '../lib/format';
 import type { Message, PartnerLink, Product, UserProfile } from '../lib/types';
@@ -35,17 +25,11 @@ import { EmptyState } from '../components/ProductGrid';
 
 type Tab = 'offers' | 'partners' | 'users' | 'messages';
 
-function slugId(prefix: string) {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
-
-// ---------- Products Tab ----------
 function OffersTab({ products }: { products: Product[] }) {
   const { user } = useAuth();
   const coupons = useCoupons();
   const toast = useToast();
-  const [editing, setEditing] = useState<Partial<Product> & { coupon?: string } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<(Partial<Product> & { coupon?: string }) | null>(null);
 
   const openNew = () =>
     setEditing({
@@ -64,13 +48,13 @@ function OffersTab({ products }: { products: Product[] }) {
 
   const openEdit = (p: Product) => setEditing({ ...p, coupon: coupons[p.id] || '' });
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !user) return;
-    setSaving(true);
-    const id = editing.id || slugId('prod');
+    const id = editing.id || makeId('prod');
     const couponCode = (editing.coupon || '').trim().slice(0, 64);
-    try {
+    updateDB((db) => {
+      const idx = db.products.findIndex((p) => p.id === id);
       const base = {
         title: String(editing.title || '').trim().slice(0, 160),
         description: String(editing.description || '').trim().slice(0, 600),
@@ -82,52 +66,34 @@ function OffersTab({ products }: { products: Product[] }) {
         isPopular: Boolean(editing.isPopular),
         exclusive: Boolean(editing.exclusive),
         active: editing.active !== false,
-        updatedAt: serverTimestamp(),
+        updatedAt: Date.now(),
       };
-      if (editing.id) {
-        await updateDoc(doc(db, 'products', id), base);
+      if (idx >= 0) {
+        db.products[idx] = { ...db.products[idx], ...base };
       } else {
-        await setDoc(doc(db, 'products', id), {
-          ...base,
-          clicks: 0,
-          createdAt: serverTimestamp(),
-          createdBy: user.uid,
-        });
+        db.products.unshift({ id, ...base, clicks: 0, createdAt: Date.now(), createdBy: user.uid });
       }
-      if (couponCode) {
-        await setDoc(doc(db, 'coupons', id), { productId: id, code: couponCode, updatedAt: serverTimestamp() });
-      } else if (coupons[id]) {
-        await deleteDoc(doc(db, 'coupons', id));
-      }
-      toast(editing.id ? 'Oferta atualizada' : 'Oferta criada');
-      setEditing(null);
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, editing.id ? OperationType.UPDATE : OperationType.CREATE, `products/${id}`);
-    } finally {
-      setSaving(false);
-    }
+      if (couponCode) db.coupons[id] = couponCode;
+      else delete db.coupons[id];
+    });
+    toast(editing.id ? 'Oferta atualizada' : 'Oferta criada');
+    setEditing(null);
   };
 
-  const remove = async (p: Product) => {
+  const remove = (p: Product) => {
     if (!confirm(`Eliminar "${p.title}"?`)) return;
-    try {
-      await deleteDoc(doc(db, 'products', p.id));
-      if (coupons[p.id]) await deleteDoc(doc(db, 'coupons', p.id));
-      toast('Oferta eliminada', 'info');
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, OperationType.DELETE, `products/${p.id}`);
-    }
+    updateDB((db) => {
+      db.products = db.products.filter((x) => x.id !== p.id);
+      delete db.coupons[p.id];
+    });
+    toast('Oferta eliminada', 'info');
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-400">{products.length} ofertas no catálogo</p>
-        <button onClick={openNew} className="btn btn-primary">
-          <Plus className="h-4 w-4" /> Nova oferta
-        </button>
+        <p className="text-sm text-slate-400">{products.length} ofertas no catálogo local</p>
+        <button onClick={openNew} className="btn btn-primary"><Plus className="h-4 w-4" /> Nova oferta</button>
       </div>
 
       {editing && (
@@ -150,9 +116,7 @@ function OffersTab({ products }: { products: Product[] }) {
             <div>
               <label className="label">Categoria</label>
               <select className="input" value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })}>
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
+                {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>
@@ -192,7 +156,7 @@ function OffersTab({ products }: { products: Product[] }) {
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setEditing(null)} className="btn btn-ghost">Cancelar</button>
-            <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'A guardar…' : 'Guardar'}</button>
+            <button type="submit" className="btn btn-primary">Guardar</button>
           </div>
         </form>
       )}
@@ -232,15 +196,9 @@ function OffersTab({ products }: { products: Product[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
-                    <a href={p.link} target="_blank" rel="noopener noreferrer" className="btn btn-ghost p-2" aria-label="Abrir link">
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
-                    <button onClick={() => openEdit(p)} className="btn btn-ghost p-2" aria-label="Editar">
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => remove(p)} className="btn btn-danger p-2" aria-label="Eliminar">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <a href={p.link} target="_blank" rel="noopener noreferrer" className="btn btn-ghost p-2" aria-label="Abrir link"><ExternalLink className="h-4 w-4" /></a>
+                    <button onClick={() => openEdit(p)} className="btn btn-ghost p-2" aria-label="Editar"><Edit3 className="h-4 w-4" /></button>
+                    <button onClick={() => remove(p)} className="btn btn-danger p-2" aria-label="Eliminar"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </td>
               </tr>
@@ -252,35 +210,22 @@ function OffersTab({ products }: { products: Product[] }) {
   );
 }
 
-// ---------- Partners Tab ----------
 function PartnersTab({ partners }: { partners: PartnerLink[] }) {
   const toast = useToast();
   const [editing, setEditing] = useState<(Partial<PartnerLink> & { featuresText?: string }) | null>(null);
-  const [saving, setSaving] = useState(false);
 
   const openNew = () =>
-    setEditing({
-      name: '',
-      badge: '',
-      category: PARTNER_CATEGORIES[0].id,
-      description: '',
-      featuresText: '',
-      url: '',
-      cta: 'Abrir',
-      img: '',
-      order: partners.length + 1,
-      active: true,
-    });
+    setEditing({ name: '', badge: '', category: PARTNER_CATEGORIES[0].id, description: '', featuresText: '', url: '', cta: 'Abrir', img: '', order: partners.length + 1, active: true });
 
   const openEdit = (p: PartnerLink) => setEditing({ ...p, featuresText: (p.features || []).join(', ') });
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    setSaving(true);
-    const id = editing.id || slugId('part');
-    try {
-      await setDoc(doc(db, 'partnerLinks', id), {
+    const id = editing.id || makeId('part');
+    updateDB((db) => {
+      const record: PartnerLink = {
+        id,
         name: String(editing.name || '').trim().slice(0, 80),
         badge: String(editing.badge || '').trim().slice(0, 40),
         category: String(editing.category || PARTNER_CATEGORIES[0].id),
@@ -291,36 +236,28 @@ function PartnersTab({ partners }: { partners: PartnerLink[] }) {
         img: String(editing.img || '').trim().slice(0, 500),
         order: Number(editing.order) || 0,
         active: editing.active !== false,
-        updatedAt: serverTimestamp(),
-      });
-      toast(editing.id ? 'Parceiro atualizado' : 'Parceiro criado');
-      setEditing(null);
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, OperationType.WRITE, `partnerLinks/${id}`);
-    } finally {
-      setSaving(false);
-    }
+      };
+      const idx = db.partners.findIndex((p) => p.id === id);
+      if (idx >= 0) db.partners[idx] = record;
+      else db.partners.push(record);
+    });
+    toast(editing.id ? 'Parceiro atualizado' : 'Parceiro criado');
+    setEditing(null);
   };
 
-  const remove = async (p: PartnerLink) => {
+  const remove = (p: PartnerLink) => {
     if (!confirm(`Eliminar "${p.name}"?`)) return;
-    try {
-      await deleteDoc(doc(db, 'partnerLinks', p.id));
-      toast('Parceiro eliminado', 'info');
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, OperationType.DELETE, `partnerLinks/${p.id}`);
-    }
+    updateDB((db) => {
+      db.partners = db.partners.filter((x) => x.id !== p.id);
+    });
+    toast('Parceiro eliminado', 'info');
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-slate-400">{partners.length} parceiros</p>
-        <button onClick={openNew} className="btn btn-primary">
-          <Plus className="h-4 w-4" /> Novo parceiro
-        </button>
+        <button onClick={openNew} className="btn btn-primary"><Plus className="h-4 w-4" /> Novo parceiro</button>
       </div>
 
       {editing && (
@@ -350,7 +287,7 @@ function PartnersTab({ partners }: { partners: PartnerLink[] }) {
           </label>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setEditing(null)} className="btn btn-ghost">Cancelar</button>
-            <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'A guardar…' : 'Guardar'}</button>
+            <button type="submit" className="btn btn-primary">Guardar</button>
           </div>
         </form>
       )}
@@ -390,136 +327,112 @@ function PartnersTab({ partners }: { partners: PartnerLink[] }) {
   );
 }
 
-// ---------- Users Tab ----------
-function UsersTab({ users, adminIds }: { users: UserProfile[]; adminIds: Set<string> }) {
+function UsersTab({ users }: { users: UserProfile[] }) {
   const { user: me } = useAuth();
   const toast = useToast();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
 
-  const toggleBlock = async (u: UserProfile) => {
-    const next = u.status === 'blocked' ? 'active' : 'blocked';
-    try {
-      await updateDoc(doc(db, 'users', u.uid), { status: next });
-      toast(next === 'blocked' ? 'Utilizador suspenso' : 'Utilizador reativado');
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, OperationType.UPDATE, `users/${u.uid}`);
-    }
+  const addUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim()) return;
+    updateDB((db) => {
+      db.users.push({
+        uid: makeId('demo'),
+        displayName: name.trim().slice(0, 80),
+        email: email.trim().slice(0, 120),
+        photoURL: '',
+        status: 'active',
+        isAdmin: false,
+        prefs: { categories: [] },
+        createdAt: Date.now(),
+        lastLoginAt: Date.now(),
+      });
+    });
+    setName('');
+    setEmail('');
+    toast('Utilizador de demonstração criado');
   };
 
-  const toggleAdmin = async (u: UserProfile) => {
-    const isAdm = adminIds.has(u.uid);
-    if (isAdm && u.uid === me?.uid) {
-      toast('Não podes remover o teu próprio acesso de administrador.', 'info');
+  const toggleBlock = (u: UserProfile) => {
+    updateDB((db) => {
+      const target = db.users.find((x) => x.uid === u.uid);
+      if (target) target.status = target.status === 'blocked' ? 'active' : 'blocked';
+    });
+    toast(u.status === 'blocked' ? 'Utilizador reativado' : 'Utilizador suspenso');
+  };
+
+  const toggleAdmin = (u: UserProfile) => {
+    if (u.uid === me?.uid) {
+      toast('Não podes remover o teu próprio acesso.', 'info');
       return;
     }
-    try {
-      if (isAdm) {
-        await deleteDoc(doc(db, 'admins', u.uid));
-        toast('Permissão de admin removida', 'info');
-      } else {
-        await setDoc(doc(db, 'admins', u.uid), {
-          uid: u.uid,
-          email: u.email,
-          grantedBy: me?.uid || 'admin',
-          createdAt: serverTimestamp(),
-        });
-        toast('Utilizador promovido a administrador');
-      }
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, isAdm ? OperationType.DELETE : OperationType.CREATE, `admins/${u.uid}`);
-    }
+    updateDB((db) => {
+      const target = db.users.find((x) => x.uid === u.uid);
+      if (target) target.isAdmin = !target.isAdmin;
+    });
+    toast(u.isAdmin ? 'Permissão de admin removida' : 'Promovido a administrador');
   };
 
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-white/5 text-xs uppercase text-slate-400">
-          <tr>
-            <th className="px-4 py-3">Utilizador</th>
-            <th className="px-4 py-3">Último acesso</th>
-            <th className="px-4 py-3">Perfil</th>
-            <th className="px-4 py-3 text-right">Ações</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-white/5">
-          {users.map((u) => {
-            const adm = adminIds.has(u.uid);
-            const blocked = u.status === 'blocked';
-            return (
+    <div className="space-y-4">
+      <form onSubmit={addUser} className="card flex flex-col gap-3 p-4 sm:flex-row">
+        <input className="input" placeholder="Nome (utilizador demo)" value={name} onChange={(e) => setName(e.target.value)} required />
+        <input className="input" type="email" placeholder="email@local.demo" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <button type="submit" className="btn btn-primary shrink-0"><Plus className="h-4 w-4" /> Adicionar</button>
+      </form>
+      <div className="card overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-white/5 text-xs uppercase text-slate-400">
+            <tr>
+              <th className="px-4 py-3">Utilizador</th>
+              <th className="px-4 py-3">Último acesso</th>
+              <th className="px-4 py-3">Perfil</th>
+              <th className="px-4 py-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {users.map((u) => (
               <tr key={u.uid}>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    {u.photoURL ? (
-                      <img src={u.photoURL} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />
-                    ) : (
-                      <div className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-xs font-bold">{(u.displayName || u.email || '?')[0]?.toUpperCase()}</div>
-                    )}
-                    <div>
-                      <p className="font-medium text-white">{u.displayName || 'Sem nome'}</p>
-                      <p className="text-xs text-slate-500">{u.email}</p>
-                    </div>
-                  </div>
+                  <p className="font-medium text-white">{u.displayName}</p>
+                  <p className="text-xs text-slate-500">{u.email}</p>
                 </td>
                 <td className="px-4 py-3 text-slate-400">{formatDate(u.lastLoginAt)}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1.5">
-                    {adm && <span className="rounded-full bg-brand-500/15 px-2 py-0.5 text-xs text-brand-300">Admin</span>}
-                    {blocked ? (
-                      <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Suspenso</span>
-                    ) : (
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300">Ativo</span>
-                    )}
+                    {u.isAdmin && <span className="rounded-full bg-brand-500/15 px-2 py-0.5 text-xs text-brand-300">Admin</span>}
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${u.status === 'blocked' ? 'bg-red-500/15 text-red-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
+                      {u.status === 'blocked' ? 'Suspenso' : 'Ativo'}
+                    </span>
                   </div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
-                    <button onClick={() => toggleAdmin(u)} className="btn btn-ghost p-2" title={adm ? 'Remover admin' : 'Promover a admin'}>
-                      {adm ? <ShieldOff className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
-                    </button>
                     {u.uid !== me?.uid && (
-                      <button onClick={() => toggleBlock(u)} className={blocked ? 'btn btn-ghost p-2' : 'btn btn-danger p-2'} title={blocked ? 'Reativar' : 'Suspender'}>
-                        {blocked ? <Check className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
-                      </button>
+                      <>
+                        <button onClick={() => toggleAdmin(u)} className="btn btn-ghost p-2" title={u.isAdmin ? 'Remover admin' : 'Promover a admin'}>
+                          {u.isAdmin ? <ShieldOff className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
+                        </button>
+                        <button onClick={() => toggleBlock(u)} className={u.status === 'blocked' ? 'btn btn-ghost p-2' : 'btn btn-danger p-2'} title={u.status === 'blocked' ? 'Reativar' : 'Suspender'}>
+                          {u.status === 'blocked' ? <Check className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
+                        </button>
+                      </>
                     )}
                   </div>
                 </td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-// ---------- Messages Tab ----------
 function MessagesTab({ messages }: { messages: Message[] }) {
   const toast = useToast();
-
-  const markRead = async (m: Message) => {
-    try {
-      await updateDoc(doc(db, 'messages', m.id), { status: 'read' });
-      toast('Marcada como lida');
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, OperationType.UPDATE, `messages/${m.id}`);
-    }
-  };
-
-  const remove = async (m: Message) => {
-    if (!confirm('Eliminar esta mensagem?')) return;
-    try {
-      await deleteDoc(doc(db, 'messages', m.id));
-      toast('Mensagem eliminada', 'info');
-    } catch (err) {
-      toast(friendlyError(err), 'error');
-      handleFirestoreError(err, OperationType.DELETE, `messages/${m.id}`);
-    }
-  };
-
   if (!messages.length) return <EmptyState title="Sem mensagens" />;
-
   return (
     <div className="space-y-3">
       {messages.map((m) => (
@@ -534,9 +447,32 @@ function MessagesTab({ messages }: { messages: Message[] }) {
             </div>
             <div className="flex gap-1">
               {m.status === 'new' && (
-                <button onClick={() => markRead(m)} className="btn btn-ghost p-2" title="Marcar como lida"><Check className="h-4 w-4" /></button>
+                <button
+                  onClick={() => {
+                    updateDB((db) => {
+                      const t = db.messages.find((x) => x.id === m.id);
+                      if (t) t.status = 'read';
+                    });
+                    toast('Marcada como lida');
+                  }}
+                  className="btn btn-ghost p-2"
+                  title="Marcar como lida"
+                >
+                  <Check className="h-4 w-4" />
+                </button>
               )}
-              <button onClick={() => remove(m)} className="btn btn-danger p-2" title="Eliminar"><Trash2 className="h-4 w-4" /></button>
+              <button
+                onClick={() => {
+                  updateDB((db) => {
+                    db.messages = db.messages.filter((x) => x.id !== m.id);
+                  });
+                  toast('Mensagem eliminada', 'info');
+                }}
+                className="btn btn-danger p-2"
+                title="Eliminar"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
             </div>
           </div>
           <p className="whitespace-pre-wrap text-sm text-slate-300">{m.body}</p>
@@ -546,58 +482,26 @@ function MessagesTab({ messages }: { messages: Message[] }) {
   );
 }
 
-// ---------- Main ----------
 export default function Admin() {
-  const { user, isAdmin, loading: authLoading, signIn } = useAuth();
+  const { user, isAdmin, signIn } = useAuth();
   const { products } = useProducts({ includeInactive: true });
   const { partners } = usePartners({ includeInactive: true });
+  const users = useAllUsers();
+  const messages = useMessages();
   const [tab, setTab] = useState<Tab>('offers');
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [adminIds, setAdminIds] = useState<Set<string>>(new Set());
-  const [messages, setMessages] = useState<Message[]>([]);
 
-  useEffect(() => {
-    if (!user || !isAdmin) return;
-    const u1 = onSnapshot(
-      collection(db, 'users'),
-      (snap) => setUsers(snap.docs.map((d) => ({ uid: d.id, ...d.data() }) as UserProfile)),
-      (err) => reportFirestoreError(err, OperationType.LIST, 'users'),
-    );
-    const u2 = onSnapshot(
-      collection(db, 'admins'),
-      (snap) => setAdminIds(new Set(snap.docs.map((d) => d.id))),
-      (err) => reportFirestoreError(err, OperationType.LIST, 'admins'),
-    );
-    const u3 = onSnapshot(
-      collection(db, 'messages'),
-      (snap) =>
-        setMessages(
-          snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }) as Message)
-            .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)),
-        ),
-      (err) => reportFirestoreError(err, OperationType.LIST, 'messages'),
-    );
-    return () => {
-      u1();
-      u2();
-      u3();
-    };
-  }, [user, isAdmin]);
-
-  if (authLoading) return <div className="card h-48 animate-pulse" />;
   if (!user) {
     return (
-      <EmptyState title="Área restrita">
-        <p>Entra com a tua conta Google de administrador.</p>
-        <button onClick={() => signIn()} className="btn btn-primary mt-4">Entrar com Google</button>
+      <EmptyState title="Área restrita (Demo)">
+        <p>Entra com a conta <strong>Admin Demo</strong> para gerir o catálogo local.</p>
+        <button onClick={() => signIn()} className="btn btn-primary mt-4">Entrar (Demo)</button>
       </EmptyState>
     );
   }
   if (!isAdmin) {
     return (
       <EmptyState title="Sem permissões de administrador">
-        A tua conta ({user.email}) não tem acesso ao painel de administração.
+        A conta atual ({user.email}) é apenas membro. Troca para <strong>Admin Demo</strong> para testar o painel.
       </EmptyState>
     );
   }
@@ -609,16 +513,16 @@ export default function Admin() {
     <div className="space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-3xl font-extrabold text-white">
-          <Shield className="h-7 w-7 text-brand-400" /> Administração
+          <Shield className="h-7 w-7 text-brand-400" /> Administração (Local)
         </h1>
-        <p className="mt-1 text-slate-400">Gere o catálogo, parceiros, utilizadores e mensagens em tempo real.</p>
+        <p className="mt-1 text-slate-400">Todas as alterações ficam guardadas apenas no teu navegador (`localStorage`).</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: 'Ofertas ativas', value: products.filter((p) => p.active).length },
           { label: 'Cliques totais', value: totalClicks },
-          { label: 'Utilizadores', value: users.length },
+          { label: 'Utilizadores demo', value: users.length },
           { label: 'Mensagens novas', value: unread },
         ].map((k) => (
           <div key={k.label} className="card p-5">
@@ -645,7 +549,7 @@ export default function Admin() {
 
       {tab === 'offers' && <OffersTab products={products} />}
       {tab === 'partners' && <PartnersTab partners={partners} />}
-      {tab === 'users' && <UsersTab users={users} adminIds={adminIds} />}
+      {tab === 'users' && <UsersTab users={users} />}
       {tab === 'messages' && <MessagesTab messages={messages} />}
     </div>
   );

@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "firebase-applet-config.json"]
+  "include": ["src", "data"]
 }

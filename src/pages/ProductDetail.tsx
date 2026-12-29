@@ -7,7 +7,6 @@ import { discountPercent, formatPrice } from '../lib/format';
 import ProductGrid, { EmptyState, SkeletonGrid } from '../components/ProductGrid';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { friendlyError } from '../lib/firestoreErrors';
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -73,7 +72,7 @@ export default function ProductDetail() {
           ) : (
             !user && (
               <button onClick={() => signIn()} className="flex items-center gap-2 rounded-xl border border-dashed border-white/10 px-4 py-3 text-sm text-slate-400 hover:text-brand-200 cursor-pointer">
-                <Lock className="h-4 w-4" /> Entra com Google para veres cupões exclusivos
+                <Lock className="h-4 w-4" /> Entra em modo Demo para veres cupões exclusivos
               </button>
             )
           )}
@@ -84,12 +83,8 @@ export default function ProductDetail() {
             </a>
             <button
               onClick={async () => {
-                try {
-                  const r = await toggle(p.id);
-                  if (r !== null) toast(r ? 'Adicionado aos favoritos' : 'Removido dos favoritos', r ? 'success' : 'info');
-                } catch (e) {
-                  toast(friendlyError(e), 'error');
-                }
+                const r = await toggle(p.id);
+                if (r !== null) toast(r ? 'Adicionado aos favoritos' : 'Removido dos favoritos', r ? 'success' : 'info');
               }}
               className={`btn px-5 py-3 ${fav ? 'bg-rose-500 text-white' : 'btn-ghost'}`}
               aria-pressed={fav}

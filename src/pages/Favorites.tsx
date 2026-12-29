@@ -16,8 +16,8 @@ export default function Favorites() {
   if (!user && !authLoading) {
     return (
       <EmptyState title="Guarda as tuas ofertas favoritas">
-        <p>Entra com a tua conta Google para guardares ofertas e acederes a elas em qualquer dispositivo.</p>
-        <button onClick={() => signIn()} className="btn btn-primary mt-4">Entrar com Google</button>
+        <p>Entra com um perfil de demonstração para guardares ofertas localmente neste navegador.</p>
+        <button onClick={() => signIn()} className="btn btn-primary mt-4">Entrar (Demo)</button>
       </EmptyState>
     );
   }

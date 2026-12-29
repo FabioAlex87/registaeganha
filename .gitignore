@@ -1,6 +1,5 @@
 node_modules/
 dist/
 .env*
-firebase-applet-config.json
 *.tsbuildinfo
 .DS_Store

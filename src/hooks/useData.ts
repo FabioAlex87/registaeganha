@@ -1,140 +1,83 @@
-import { useEffect, useMemo, useState } from 'react';
-import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import { handleFirestoreError, OperationType, reportFirestoreError } from '../lib/firestoreErrors';
-import type { Coupon, Favorite, PartnerLink, Product } from '../lib/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getDB, subscribeDB, updateDB } from '../lib/localStore';
+import type { Favorite, Message, PartnerLink, Product, UserProfile } from '../lib/types';
 import { useAuth } from '../context/AuthContext';
 
-/** Public catalogue (active products only) or the full catalogue for admins. */
+function useDBSnapshot<T>(selector: () => T): T {
+  const selectorRef = useRef(selector);
+  selectorRef.current = selector;
+  const [state, setState] = useState<T>(() => selector());
+  useEffect(() => subscribeDB(() => setState(selectorRef.current())), []);
+  return state;
+}
+
 export function useProducts(opts: { includeInactive?: boolean } = {}) {
   const { isAdmin } = useAuth();
   const all = Boolean(opts.includeInactive && isAdmin);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    const q = all ? collection(db, 'products') : query(collection(db, 'products'), where('active', '==', true));
-    return onSnapshot(
-      q,
-      (snap) => {
-        setProducts(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Product));
-        setLoading(false);
-        setError(null);
-      },
-      (err) => {
-        setError(reportFirestoreError(err, OperationType.LIST, 'products'));
-        setLoading(false);
-      },
-    );
-  }, [all]);
-
-  return { products, loading, error };
+  const items = useDBSnapshot(() => [...getDB().products]);
+  const products = useMemo(() => (all ? items : items.filter((p) => p.active)), [items, all]);
+  return { products: products as Product[], loading: false, error: null as string | null };
 }
 
 export function usePartners(opts: { includeInactive?: boolean } = {}) {
   const { isAdmin } = useAuth();
   const all = Boolean(opts.includeInactive && isAdmin);
-  const [partners, setPartners] = useState<PartnerLink[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const q = all ? collection(db, 'partnerLinks') : query(collection(db, 'partnerLinks'), where('active', '==', true));
-    return onSnapshot(
-      q,
-      (snap) => {
-        setPartners(
-          snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PartnerLink).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-        );
-        setLoading(false);
-      },
-      (err) => {
-        reportFirestoreError(err, OperationType.LIST, 'partnerLinks');
-        setLoading(false);
-      },
-    );
-  }, [all]);
-
-  return { partners, loading };
+  const items = useDBSnapshot(() => [...getDB().partners]);
+  const partners = useMemo(
+    () => (all ? items : items.filter((p) => p.active)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    [items, all],
+  );
+  return { partners: partners as PartnerLink[], loading: false };
 }
 
-/** Coupons are only visible to signed-in (non-blocked) members. */
 export function useCoupons() {
   const { user, isBlocked } = useAuth();
-  const [coupons, setCoupons] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!user || isBlocked) {
-      setCoupons({});
-      return;
-    }
-    return onSnapshot(
-      collection(db, 'coupons'),
-      (snap) => {
-        const map: Record<string, string> = {};
-        snap.docs.forEach((d) => {
-          const c = d.data() as Coupon;
-          if (c.code) map[d.id] = c.code;
-        });
-        setCoupons(map);
-      },
-      (err) => reportFirestoreError(err, OperationType.LIST, 'coupons'),
-    );
-  }, [user, isBlocked]);
-
-  return coupons;
+  const map = useDBSnapshot(() => ({ ...getDB().coupons }));
+  return user && !isBlocked ? map : {};
 }
 
 export function useFavorites() {
   const { user, ensureSignedIn } = useAuth();
-  const [favorites, setFavorites] = useState<Favorite[]>([]);
+  const allFavs = useDBSnapshot(() => [...getDB().favorites]);
 
-  useEffect(() => {
-    if (!user) {
-      setFavorites([]);
-      return;
-    }
-    const q = query(collection(db, 'favorites'), where('ownerId', '==', user.uid));
-    return onSnapshot(
-      q,
-      (snap) => setFavorites(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Favorite)),
-      (err) => reportFirestoreError(err, OperationType.LIST, 'favorites'),
-    );
-  }, [user]);
-
+  const favorites = useMemo<Favorite[]>(
+    () => (user ? allFavs.filter((f) => f.ownerId === user.uid) : []),
+    [allFavs, user],
+  );
   const ids = useMemo(() => new Set(favorites.map((f) => f.productId)), [favorites]);
 
-  /** Returns the new state (true = favourited) or null if the user cancelled sign-in. */
   async function toggle(productId: string): Promise<boolean | null> {
     const u = await ensureSignedIn();
     if (!u) return null;
     const favId = `${u.uid}_${productId}`;
-    const path = `favorites/${favId}`;
-    if (ids.has(productId)) {
-      try {
-        await deleteDoc(doc(db, 'favorites', favId));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, path);
+    let added = false;
+    updateDB((db) => {
+      const idx = db.favorites.findIndex((f) => f.id === favId);
+      if (idx >= 0) {
+        db.favorites.splice(idx, 1);
+        added = false;
+      } else {
+        db.favorites.push({ id: favId, ownerId: u.uid, productId, createdAt: Date.now() });
+        added = true;
       }
-      return false;
-    }
-    try {
-      await setDoc(doc(db, 'favorites', favId), { ownerId: u.uid, productId, createdAt: serverTimestamp() });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, path);
-    }
-    return true;
+    });
+    return added;
   }
 
   return { favorites, ids, toggle };
 }
 
+export function useAllUsers(): UserProfile[] {
+  return useDBSnapshot(() => [...getDB().users]);
+}
+
+export function useMessages(): Message[] {
+  return useDBSnapshot(() => [...getDB().messages].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)));
+}
+
 export function trackClick(productId: string) {
-  try {
-    navigator.sendBeacon?.(`/api/click/${encodeURIComponent(productId)}`) ||
-      fetch(`/api/click/${encodeURIComponent(productId)}`, { method: 'POST', keepalive: true });
-  } catch {
-    /* non-critical */
-  }
+  updateDB((db) => {
+    const p = db.products.find((x) => x.id === productId);
+    if (p) p.clicks = (p.clicks ?? 0) + 1;
+  });
 }

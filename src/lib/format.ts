@@ -11,7 +11,7 @@ export function discountPercent(p: Pick<Product, 'price' | 'oldPrice'>): number 
 
 export function sortProducts(products: Product[], key: SortKey): Product[] {
   const items = [...products];
-  const ts = (p: Product) => p.createdAt?.toMillis?.() ?? 0;
+  const ts = (p: Product) => p.createdAt ?? 0;
   switch (key) {
     case 'clicks':
       return items.sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0));
@@ -37,7 +37,7 @@ export function matchesSearch(p: Product, q: string): boolean {
   return norm(`${p.title} ${p.description} ${p.category}`).includes(needle);
 }
 
-export function formatDate(ts?: { toDate: () => Date }): string {
-  if (!ts?.toDate) return '—';
-  return ts.toDate().toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
+export function formatDate(ts?: number): string {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
 }
