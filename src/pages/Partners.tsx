@@ -43,7 +43,11 @@ export default function Partners() {
             <article key={p.id} className="card flex flex-col gap-3 p-5">
               <div className="flex items-center gap-3">
                 {p.img ? (
-                  <img src={p.img} alt={p.name} className="h-10 w-10 rounded-lg border border-[#eaeded] bg-white object-contain p-1" />
+                  <img
+                    src={p.img.startsWith('/') ? `${import.meta.env.BASE_URL}${p.img.slice(1)}` : p.img}
+                    alt={p.name}
+                    className="h-10 w-10 rounded-lg border border-[#eaeded] bg-white object-contain p-1"
+                  />
                 ) : (
                   <div className="grid h-10 w-10 place-items-center rounded-lg bg-[#232f3e] font-extrabold text-[#febd69]">
                     {p.name[0]}

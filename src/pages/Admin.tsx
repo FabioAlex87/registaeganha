@@ -318,7 +318,7 @@ function OffersTab({ products }: { products: Product[] }) {
               <tr key={p.id} className="hover:bg-[#f7fafa]">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <img src={p.img || '/logo.png'} alt="" className="h-10 w-10 rounded border border-[#eaeded] bg-white object-contain p-0.5" />
+                    <img src={p.img || `${import.meta.env.BASE_URL}logo.png`} alt="" className="h-10 w-10 rounded border border-[#eaeded] bg-white object-contain p-0.5" />
                     <div className="min-w-0">
                       <p className="max-w-xs truncate font-semibold text-[#0f1111]">{p.title}</p>
                       <p className="text-xs text-[#565959]">{categoryName(p.category)}{coupons[p.id] ? ` · Cupão: ${coupons[p.id]}` : ''}</p>
