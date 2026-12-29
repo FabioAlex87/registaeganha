@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Amazon-inspired palette */
+  --color-ink-950: #131921;
+  --color-ink-900: #19212c;
+  --color-ink-800: #232f3e;
+  --color-ink-700: #37475a;
+  --color-ink-600: #485769;
+  --color-brand-300: #ffd814;
+  --color-brand-400: #febd69;
+  --color-brand-500: #ff9900;
+  --color-brand-600: #f08804;
+  --color-accent-400: #007185;
+  --color-accent-500: #005b6b;
+  --color-deal-red: #cc0c39;
+  --color-deal-green: #007600;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-[#eaeded] text-[#0f1111] antialiased font-sans;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-[#e77600];
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-[#d5d9d9] bg-white shadow-xs;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer;
+  }
+  .btn-primary {
+    @apply border border-[#fcd200] bg-[#ffd814] text-[#0f1111] hover:bg-[#f7ca00] shadow-xs;
+  }
+  .btn-cta {
+    @apply border border-[#ff8f00] bg-[#ffa41c] text-[#0f1111] hover:bg-[#fa8900] shadow-xs;
+  }
+  .btn-ghost {
+    @apply border border-[#d5d9d9] bg-white text-[#0f1111] hover:bg-[#f7fafa];
+  }
+  .btn-danger {
+    @apply border border-red-200 bg-red-50 text-red-700 hover:bg-red-100;
+  }
+  .input {
+    @apply w-full rounded-lg border border-[#888c8c] bg-white px-3 py-2 text-sm text-[#0f1111] placeholder:text-[#565959] focus:border-[#e77600] focus:ring-2 focus:ring-[#febd69]/60 focus:outline-none;
+  }
+  .label {
+    @apply mb-1 block text-xs font-bold uppercase tracking-wide text-[#565959];
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#d5d9d9] bg-white px-3.5 py-1.5 text-sm font-medium text-[#0f1111] transition hover:bg-[#f0f2f2] cursor-pointer;
+  }
+  .chip-active {
+    @apply border-[#007185] bg-[#edfdff] text-[#007185] font-semibold;
+  }
+  .prose-legal h2 {
+    @apply mt-8 mb-2 text-lg font-bold text-[#0f1111];
+  }
+  .prose-legal p,
+  .prose-legal li {
+    @apply text-[#333333] leading-relaxed;
+  }
+  .prose-legal ul {
+    @apply list-disc pl-5 space-y-1;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
