@@ -1,4 +1,5 @@
 import express from 'express';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,7 +15,23 @@ app.get(/^(?!\/api\/).*/, (_req, res) => {
   res.sendFile(path.join(distDir, 'index.html'));
 });
 
-const PORT = Number(process.env.PORT || 8080);
-app.listen(PORT, '127.0.0.1', () => {
-  console.log(`Regista & Ganha (modo local educativo) em http://localhost:${PORT}`);
-});
+const startPort = Number(process.env.PORT || 8080);
+
+function listen(port, attemptsLeft = 10) {
+  const server = http.createServer(app);
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE' && attemptsLeft > 0) {
+      console.warn(`A porta ${port} já está em uso. A tentar a porta ${port + 1}...`);
+      listen(port + 1, attemptsLeft - 1);
+      return;
+    }
+    console.error('Erro ao iniciar o servidor:', err.message);
+    process.exit(1);
+  });
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Regista & Ganha (modo local educativo) em http://localhost:${port}`);
+    console.log('Pressiona Ctrl+C para parar.');
+  });
+}
+
+listen(startPort);
